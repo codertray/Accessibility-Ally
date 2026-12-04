@@ -1,0 +1,209 @@
+---
+name: accessibility-ally
+description: >-
+  Audit custom UI components for missing accessibility semantics and keyboard
+  behavior; match them to standard patterns (ARIA / Apple / Windows / Android);
+  propose additive gap-fills; apply after approval (or when the user already
+  said to fix everything). Does NOT fix page content, color contrast, or alt
+  text / image descriptions. Use for Accessibility Ally, custom-component
+  keyboard patterns, ARIA role/state gaps, VoiceOver / Full Keyboard Access,
+  TalkBack, or UI Automation fixes that keep the custom component.
+---
+
+# Accessibility Ally
+
+Fill accessibility gaps in **custom** components so they behave like the closest
+standard control for **keyboard use and assistive-tech semantics**. Do **not**
+replace components, redesign visuals, or strip functionality.
+
+Read `references/patterns.json` for requirements. Use `references/sources.md`
+when a pattern needs more detail than the table.
+
+## Out of scope (do not attempt)
+
+Accessibility Ally does **not**:
+
+- Rewrite or invent **page/app content** (copy, headings structure as content strategy, microcopy)
+- Fix **color contrast** or visual styling for contrast ratios
+- Invent or rewrite **alt text** / image descriptions / media captions
+
+If those come up, note them briefly as out of scope and continue with keyboard +
+semantics work. Point the user to a content or design pass if they ask.
+
+## What this skill does fix
+
+One of the largest practical a11y gaps: **custom controls that look interactive
+but are missing the keyboard model and programmatic role/state** of the standard
+widget they behave like — without throwing away the custom UI.
+
+## Hard rules
+
+1. **Additive only.** Add roles, names (for controls that already have visible or
+   intended names), states, focus management, key handling, platform
+   accessibility APIs, and announcements. Do not rewrite the component into a
+   different widget.
+2. **Never recommend** swapping the custom control for a stock Button/Select/etc.
+   Name the matched pattern only as the **a11y contract** to meet.
+3. **Do not erase** existing elements, props, or behaviors. Prefer wrapping or
+   extending handlers (call existing `onClick` / actions from new key paths).
+4. **Accessibility semantics + keyboard only.** Ignore color, spacing,
+   typography, brand polish, contrast, and alt text. If a missing **focus
+   indicator** blocks keyboard use, add the minimum platform-default focus
+   affordance — not a redesign.
+5. **Preserve functionality.** If the only way to meet a pattern conflicts with
+   existing behavior, stop and propose a small change; do not apply it unless
+   the user agrees.
+6. **Substantial additive work** (new focus systems, full composite keyboard
+   models, automation peers from scratch): list it, check with the user, then
+   proceed if they approve.
+
+## Approval gate
+
+- Build a **proposed change list** first (see Output).
+- **Wait for approval** before editing, unless the user already clearly said to
+  fix / apply / do everything (or equivalent) in this conversation.
+- If they approve a subset, implement only that subset.
+- If they add instructions, merge those constraints before editing.
+
+## Workflow
+
+### 1. Detect platform and target
+
+Inspect the repo or the source folder the user named.
+
+| Signals | Platform |
+| --- | --- |
+| HTML/CSS/JS, React/Vue/Svelte/Angular, `aria-*`, `role=` | `web` |
+| SwiftUI/UIKit iOS targets | `ios` |
+| AppKit / Mac SwiftUI, `NSAccessibility` | `macos` |
+| WinUI/WPF/UWP XAML, AutomationPeer | `windows` |
+| Kotlin/Java Android, Compose, Manifest | `android` |
+| Android + Chrome OS / keyboard-desktop cues | `chromeos` (treat as android + Tab/arrow hardware checks) |
+
+Priority when multiple apply: **web → ios → macos**, then windows/android/chromeos.
+If unclear which tree or platform to audit, ask once.
+
+### 2. Find custom components
+
+Search for interactive UI that is not a fully native control (or that reimplements
+one). Use `identify_custom_component_signals` in `patterns.json`.
+
+Typical finds: clickable `div`/`span`, gesture-only SwiftUI views, custom
+`NSView`/`View` without role protocols, XAML controls without peers, Android
+custom views without node info.
+
+Skip pure layout/decoration with no interaction and no information users need.
+
+### 3. Match pattern (semantics, not visuals)
+
+For each custom control, choose the closest `patterns[].id` by
+`match_behavior` / `aliases`. Examples:
+
+- Activates an action → `button`
+- Hierarchical expand + Up/Down among rows → `tree`
+- On/off setting with stable label → `switch`
+- Overlay that traps focus → `dialog`
+
+If two patterns fit, prefer the one whose **keyboard model** matches what users
+would expect. Record confidence: high / medium / low. If low, ask before fixing.
+
+### 4. Diff against the table
+
+Load the pattern’s entry for the detected platform (follow `extends` when set).
+Also apply `universal_additive_requirements` for `all_platforms` + that platform.
+
+Mark each `additive_checks` item and keyboard rule as: present / missing /
+partial / unknown.
+
+### 5. Propose changes (required before edits)
+
+Produce a list the user can approve. Group by file/component. Each item must
+include:
+
+- Component location (path + symbol)
+- Matched pattern id + platform
+- Missing requirements (from the table)
+- Proposed **additive** fix (what you will add)
+- Risk notes (possible behavior interaction)
+- Size: `small` | `substantial` (substantial needs explicit OK even inside a
+  general “fix a11y” ask, unless they said fix everything)
+
+Do **not** include “replace with native `<button>`” style recommendations.
+Do **not** propose content rewrites, contrast changes, or new alt text.
+
+### 6. Apply after approval
+
+Implement approved items only:
+
+- Wire new keyboard paths to existing activation logic.
+- Add ARIA / SwiftUI accessibility modifiers / `NSAccessibility*` /
+  AutomationPeer patterns / `AccessibilityNodeInfo` as appropriate.
+- Keep names stable across toggle state (especially `switch`).
+- For composites (`menu`, `listbox`, `tree`, `tabs`, `radio_group`, `grid`,
+  `toolbar`): Tab enters once; arrows move inside; Escape dismisses overlays.
+- For `tree` / macOS outline / menus: **Up/Down** siblings, **Left/Right**
+  levels — per table.
+- Re-read the file after edits; ensure no functionality was removed.
+
+### 7. Report
+
+Summarize what was added, what was skipped, and any remaining gaps or
+user-declined items. Cite pattern ids, not essays. Remind briefly if contrast /
+alt text / content issues were noticed but left out of scope.
+
+## Output format for the proposal
+
+```markdown
+# Accessibility Ally proposal
+
+Platform: <web|ios|macos|windows|android|chromeos>
+Scope: <paths>
+
+## Changes
+
+### 1. <ComponentName> — pattern:`<id>` (confidence)
+- File: `path` (`symbol`)
+- Missing: …
+- Add: …
+- Size: small|substantial
+- Risk: …
+
+## Held for confirmation
+- …
+
+## Out of scope
+- Content / contrast / alt text (skipped by design)
+- Visual design / non-a11y refactors (skipped)
+```
+
+## Matching cheat sheet
+
+| Behavior | Pattern id |
+| --- | --- |
+| Run an action | `button` |
+| Navigate to resource | `link` |
+| Checked / unchecked / mixed | `checkbox` |
+| On / off setting | `switch` |
+| One of many | `radio_group` |
+| Show/hide region | `disclosure` |
+| Action list / menubar | `menu` |
+| Option list | `listbox` |
+| Text + popup options | `combobox` |
+| Hierarchy | `tree` |
+| Panels by tab | `tabs` |
+| Modal overlay | `dialog` |
+| Numeric range | `slider` |
+| Discrete stepper | `spinbutton` |
+| Control strip | `toolbar` |
+| Focus/hover hint | `tooltip` |
+| 2D cells | `grid` |
+| Text entry | `text_input` |
+
+## Anti-patterns (never do)
+
+- Replace custom component with a library/native equivalent “for a11y”
+- Remove click handlers, routes, or business logic to “simplify”
+- Mass visual restyle, contrast restyle, or content rewrite under an a11y banner
+- Invent alt text or image descriptions
+- Invent keyboard shortcuts that override platform AT shortcuts
+- Apply substantial composite keyboard systems without listing them first

@@ -1,0 +1,841 @@
+{
+  "meta": {
+    "name": "accessibility-ally-patterns",
+    "version": 1,
+    "priority_platforms": ["web", "ios", "macos"],
+    "also_platforms": ["windows", "android", "chromeos"],
+    "scope": "accessibility-semantics-and-keyboard-only",
+    "notes": [
+      "Bot lookup table. Not for end-user reading.",
+      "Match custom UI to closest pattern by behavior, then fill missing requirements for the detected platform.",
+      "Never recommend replacing the custom component with a stock widget.",
+      "Do not remove or alter existing non-a11y functionality unless user approves a necessary small change.",
+      "Out of scope: content rewrites, color contrast, alt text / image descriptions."
+    ]
+  },
+  "platform_detection": {
+    "web": ["package.json+react|next|vue|svelte|angular", "*.html", "*.tsx", "*.jsx", "*.vue", "*.svelte", "aria-", "role="],
+    "ios": ["*.swift+SwiftUI|UIKit", "*.xcodeproj", "Podfile", "Package.swift+iOS"],
+    "macos": ["*.swift+AppKit|SwiftUI", "*.xcodeproj+macOS", "NSAccessibility", "NSView"],
+    "windows": ["*.xaml", "*.csproj+WinUI|WPF|UWP", "AutomationPeer", "Microsoft.UI"],
+    "android": ["*.kt", "*.java+android", "AndroidManifest.xml", "compose"],
+    "chromeos": ["AndroidManifest.xml+chromeos|FEATURE_PC", "same as android keyboard focus rules"]
+  },
+  "identify_custom_component_signals": {
+    "web": [
+      "div|span|li with onClick/onKeyDown without native interactive element",
+      "role absent or generic while behaving like widget",
+      "tabIndex management hand-rolled",
+      "class names like Button/Menu/Tree but element is not button/select/details"
+    ],
+    "ios_macos": [
+      "View/NSView subclass not Button/Toggle/Picker/etc",
+      "gesture/onTapGesture without accessibilityAddTraits or role protocol",
+      "Canvas/Path drawn controls",
+      "UIControl subclass missing accessibility traits"
+    ],
+    "windows": [
+      "Control/UserControl/FrameworkElement without matching AutomationPeer",
+      "PointerPressed handlers without KeyDown Enter/Space",
+      "custom IsTabStop false on actionable control"
+    ],
+    "android_chromeos": [
+      "custom View/Composable clickable without semantics/role",
+      "onClick without focusable",
+      "Canvas/OpenGL UI without AccessibilityNodeInfo"
+    ]
+  },
+  "patterns": [
+    {
+      "id": "button",
+      "aliases": ["command", "action", "cta", "icon-button", "pressable"],
+      "match_behavior": "triggers an action or event on activation; does not navigate like a link",
+      "platforms": {
+        "web": {
+          "roles": ["button"],
+          "states_props": ["accessible name", "aria-disabled when unavailable", "aria-pressed if toggle", "aria-expanded if disclosure/menu trigger", "aria-haspopup if menu/dialog"],
+          "keyboard": [
+            {"key": "Enter", "action": "activate"},
+            {"key": "Space", "action": "activate"}
+          ],
+          "focus": ["focusable in tab order unless intentionally excluded with equivalent keyboard path", "tabindex 0 or native button"],
+          "name": ["text content", "aria-label", "aria-labelledby"],
+          "additive_checks": ["has role button or is native button", "Enter activates same as click", "Space activates same as click", "has accessible name", "disabled state exposed"]
+        },
+        "ios": {
+          "roles": ["accessibilityAddTraits(.isButton)", "Button preferred when possible but keep custom view"],
+          "states_props": ["accessibilityLabel", "accessibilityHint optional", "accessibilityValue if toggle", "accessibilityAddTraits(.isSelected) if toggle on"],
+          "keyboard": [
+            {"key": "Full Keyboard Access activate", "action": "accessibilityActivate / default action"},
+            {"key": "Space/Return under Full Keyboard Access", "action": "activate"}
+          ],
+          "focus": ["isAccessibilityElement true", "accessibilityRespondsToUserInteraction true when interactive"],
+          "additive_checks": ["button trait or equivalent", "label present", "activation works without touch", "hover-only actions also exposed via accessibilityAction"]
+        },
+        "macos": {
+          "roles": ["NSAccessibilityButton", "accessibilityAddTraits(.isButton) in SwiftUI"],
+          "states_props": ["accessibilityLabel", "accessibilityPerformPress"],
+          "keyboard": [
+            {"key": "Space", "action": "press when focused via Full Keyboard Access"},
+            {"key": "Return", "action": "press when focused"}
+          ],
+          "focus": ["canBecomeKeyView / focusable", "Full Keyboard Access supported"],
+          "additive_checks": ["NSAccessibilityButton or button trait", "accessibilityPerformPress implemented", "label present", "keyboard activatable"]
+        },
+        "windows": {
+          "roles": ["UIA ControlType Button", "Invoke pattern"],
+          "states_props": ["Name", "IsEnabled", "IsKeyboardFocusable true"],
+          "keyboard": [
+            {"key": "Enter", "action": "invoke"},
+            {"key": "Space", "action": "invoke"}
+          ],
+          "focus": ["IsTabStop true when enabled and actionable"],
+          "additive_checks": ["AutomationPeer Button", "InvokePattern", "tab stop", "Enter/Space invoke"]
+        },
+        "android": {
+          "roles": ["Button className on AccessibilityNodeInfo", "ROLE_BUTTON in Compose"],
+          "states_props": ["contentDescription or text", "clickable true", "enabled state"],
+          "keyboard": [
+            {"key": "KEYCODE_ENTER", "action": "same as click"},
+            {"key": "KEYCODE_DPAD_CENTER", "action": "same as click"},
+            {"key": "KEYCODE_SPACE", "action": "same as click when focusable"}
+          ],
+          "focus": ["focusable true", "nextFocus* if default graph wrong"],
+          "additive_checks": ["focusable", "Enter/DPAD_CENTER click", "contentDescription", "ACTION_CLICK"]
+        },
+        "chromeos": {
+          "extends": "android",
+          "keyboard_extra": ["Tab reaches control", "arrow keys follow focus graph"]
+        }
+      }
+    },
+    {
+      "id": "link",
+      "aliases": ["anchor", "navigation-link"],
+      "match_behavior": "navigates to a resource or in-app route rather than performing an in-place command",
+      "platforms": {
+        "web": {
+          "roles": ["link"],
+          "keyboard": [{"key": "Enter", "action": "activate"}],
+          "states_props": ["accessible name", "href or equivalent destination exposed"],
+          "additive_checks": ["role link or native a[href]", "Enter activates", "accessible name"]
+        },
+        "ios": {
+          "roles": ["accessibilityAddTraits(.isLink)"],
+          "additive_checks": ["link trait", "label", "activation without touch"]
+        },
+        "macos": {
+          "roles": ["NSAccessibilityLinkRole / link trait"],
+          "additive_checks": ["link role", "label", "keyboard activatable"]
+        },
+        "windows": {
+          "roles": ["Hyperlink ControlType", "Invoke"],
+          "keyboard": [{"key": "Enter", "action": "invoke"}],
+          "additive_checks": ["Hyperlink peer", "Invoke", "tab stop"]
+        },
+        "android": {
+          "roles": ["ROLE_LINK or link className"],
+          "keyboard": [{"key": "ENTER/DPAD_CENTER", "action": "activate"}],
+          "additive_checks": ["focusable", "click action", "description"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "checkbox",
+      "aliases": ["check", "tri-state-checkbox"],
+      "match_behavior": "binary or mixed checked state independent of navigation",
+      "platforms": {
+        "web": {
+          "roles": ["checkbox"],
+          "states_props": ["aria-checked true|false|mixed", "accessible name", "group via role=group if labeled set"],
+          "keyboard": [{"key": "Space", "action": "toggle checked state"}],
+          "additive_checks": ["role checkbox", "aria-checked", "Space toggles", "name"]
+        },
+        "ios": {
+          "roles": ["accessibilityAddTraits(.isButton) + selected/value, or Toggle"],
+          "states_props": ["accessibilityValue checked/unchecked/mixed", "accessibilityAddTraits(.isSelected) when checked"],
+          "additive_checks": ["value/selected reflects state", "activation toggles", "label stable across state"]
+        },
+        "macos": {
+          "roles": ["NSAccessibilityCheckBox"],
+          "states_props": ["accessibilityValue 0/1/mixed"],
+          "additive_checks": ["checkbox protocol", "value", "press toggles"]
+        },
+        "windows": {
+          "roles": ["CheckBox ControlType", "Toggle pattern"],
+          "keyboard": [{"key": "Space", "action": "toggle"}],
+          "additive_checks": ["TogglePattern", "tab stop", "Space"]
+        },
+        "android": {
+          "roles": ["CheckBox className", "checkable true"],
+          "states_props": ["checked state", "contentDescription"],
+          "keyboard": [{"key": "ENTER/DPAD_CENTER/SPACE", "action": "toggle"}],
+          "additive_checks": ["checkable", "checked exposed", "focusable", "toggle on activate"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "switch",
+      "aliases": ["toggle-switch", "on-off"],
+      "match_behavior": "on/off binary setting; label must not change with state",
+      "platforms": {
+        "web": {
+          "roles": ["switch"],
+          "states_props": ["aria-checked true|false", "accessible name stable across states"],
+          "keyboard": [
+            {"key": "Space", "action": "toggle"},
+            {"key": "Enter", "action": "toggle (optional)"}
+          ],
+          "additive_checks": ["role switch", "aria-checked", "Space toggles", "stable name"]
+        },
+        "ios": {
+          "roles": ["Toggle semantics / switch trait equivalent"],
+          "states_props": ["accessibilityValue on/off", "stable accessibilityLabel"],
+          "additive_checks": ["value on/off", "activation toggles", "stable label"]
+        },
+        "macos": {
+          "roles": ["NSAccessibilitySwitch"],
+          "additive_checks": ["switch protocol", "value", "press toggles"]
+        },
+        "windows": {
+          "roles": ["ToggleSwitch / CheckBox with Toggle", "Toggle pattern"],
+          "keyboard": [{"key": "Space", "action": "toggle"}],
+          "additive_checks": ["TogglePattern", "Name", "Space"]
+        },
+        "android": {
+          "roles": ["Switch className", "checkable"],
+          "keyboard": [{"key": "ENTER/DPAD_CENTER", "action": "toggle"}],
+          "additive_checks": ["role/class Switch", "checked", "focusable"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "radio_group",
+      "aliases": ["radio", "radiogroup", "segmented-exclusive"],
+      "match_behavior": "one option selected from a set at a time",
+      "platforms": {
+        "web": {
+          "roles": ["radiogroup", "radio"],
+          "states_props": ["aria-checked on each radio", "radiogroup accessible name"],
+          "keyboard": [
+            {"key": "Tab", "action": "enter/leave group; focus lands on checked or first"},
+            {"key": "Space", "action": "check focused if unchecked"},
+            {"key": "Right/Down", "action": "move focus, check newly focused, uncheck previous"},
+            {"key": "Left/Up", "action": "move focus, check newly focused, uncheck previous"}
+          ],
+          "focus": ["roving tabindex or aria-activedescendant within group"],
+          "additive_checks": ["radiogroup+radio roles", "aria-checked", "arrow moves+checks", "Tab enters/leaves once"]
+        },
+        "ios": {
+          "roles": ["Picker/exclusive selected traits on items"],
+          "additive_checks": ["selected state on one item", "adjustable or selectable via a11y", "group label"]
+        },
+        "macos": {
+          "roles": ["NSAccessibilityRadioButton in group"],
+          "additive_checks": ["radio buttons", "mutual exclusion", "keyboard change selection"]
+        },
+        "windows": {
+          "roles": ["RadioButton ControlType", "Selection on group"],
+          "keyboard": [
+            {"key": "Arrow keys", "action": "move selection within group"},
+            {"key": "Space", "action": "select focused"}
+          ],
+          "additive_checks": ["RadioButton peers", "arrow navigation", "one selected"]
+        },
+        "android": {
+          "roles": ["RadioGroup/RadioButton", "selected state"],
+          "keyboard": [{"key": "arrows", "action": "move among radios"}, {"key": "ENTER/DPAD_CENTER", "action": "select"}],
+          "additive_checks": ["checkable radios", "group", "keyboard selection"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "disclosure",
+      "aliases": ["expandable", "collapse", "show-hide", "accordion-header"],
+      "match_behavior": "button shows/hides a related content region",
+      "platforms": {
+        "web": {
+          "roles": ["button"],
+          "states_props": ["aria-expanded true|false", "aria-controls optional pointing at content"],
+          "keyboard": [
+            {"key": "Enter", "action": "toggle visibility"},
+            {"key": "Space", "action": "toggle visibility"}
+          ],
+          "additive_checks": ["button role", "aria-expanded", "Enter/Space toggle", "name"]
+        },
+        "ios": {
+          "states_props": ["accessibilityAddTraits(.isButton)", "accessibilityValue expanded/collapsed or hint"],
+          "additive_checks": ["expanded state exposed", "activation toggles", "label"]
+        },
+        "macos": {
+          "roles": ["disclosure triangle / button with expanded"],
+          "additive_checks": ["expanded state", "press toggles", "keyboard"]
+        },
+        "windows": {
+          "roles": ["Button + ExpandCollapse pattern"],
+          "keyboard": [{"key": "Enter/Space", "action": "expand/collapse"}],
+          "additive_checks": ["ExpandCollapsePattern", "Invoke or expand via keys"]
+        },
+        "android": {
+          "states_props": ["expandable", "expanded state on node"],
+          "keyboard": [{"key": "ENTER/DPAD_CENTER", "action": "toggle"}],
+          "additive_checks": ["expanded state", "ACTION_EXPAND/COLLAPSE or click toggle", "focusable"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "menu",
+      "aliases": ["menubar", "context-menu", "dropdown-menu", "menu-button"],
+      "match_behavior": "list of actions/choices; composite widget; Tab does not move among items",
+      "platforms": {
+        "web": {
+          "roles": ["menu|menubar", "menuitem|menuitemcheckbox|menuitemradio", "button+aria-haspopup for menu button"],
+          "states_props": ["aria-expanded on parent", "aria-haspopup menu|true", "aria-checked on checkbox/radio items", "aria-disabled"],
+          "keyboard": [
+            {"key": "Enter", "action": "open submenu or activate item and close"},
+            {"key": "Space", "action": "optional activate/open per APG"},
+            {"key": "Down", "action": "next item in menu; open submenu from menubar"},
+            {"key": "Up", "action": "previous item in menu"},
+            {"key": "Right", "action": "next menubar item or open submenu"},
+            {"key": "Left", "action": "previous menubar item or close submenu"},
+            {"key": "Home/End", "action": "first/last item when no wrap"},
+            {"key": "Escape", "action": "close menu; return focus to invoker"},
+            {"key": "Tab/Shift+Tab", "action": "leave menubar/menu and close menus"},
+            {"key": "typeahead", "action": "optional move to item by character"}
+          ],
+          "focus": ["roving tabindex or aria-activedescendant; focus on open to first item"],
+          "additive_checks": ["menu roles", "arrow navigation", "Escape closes", "focus return", "haspopup/expanded on trigger"]
+        },
+        "ios": {
+          "roles": ["Menu / accessibility actions for items"],
+          "additive_checks": ["menu items exposed to VO", "activation without touch", "dismissal"]
+        },
+        "macos": {
+          "roles": ["NSMenu / menu items", "Full Keyboard Access"],
+          "keyboard": [
+            {"key": "Down/Up", "action": "move among items"},
+            {"key": "Right/Left", "action": "enter/leave hierarchical menus"},
+            {"key": "Return/Space", "action": "activate"},
+            {"key": "Escape", "action": "dismiss"}
+          ],
+          "additive_checks": ["hierarchical arrow keys", "activate", "escape", "labels"]
+        },
+        "windows": {
+          "roles": ["Menu/MenuItem ControlTypes", "ExpandCollapse/Invoke/Toggle as needed"],
+          "keyboard": [
+            {"key": "Arrows", "action": "inner navigation"},
+            {"key": "Enter", "action": "activate"},
+            {"key": "Escape", "action": "close"}
+          ],
+          "additive_checks": ["menu peers", "arrow nav", "Escape", "invoke"]
+        },
+        "android": {
+          "roles": ["PopupMenu/DropdownMenu semantics"],
+          "keyboard": [
+            {"key": "arrows", "action": "move among items"},
+            {"key": "ENTER/DPAD_CENTER", "action": "activate"},
+            {"key": "BACK/ESC", "action": "dismiss"}
+          ],
+          "additive_checks": ["items focusable or virtual nodes", "activate", "dismiss"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "listbox",
+      "aliases": ["select-list", "options-list", "picker-list"],
+      "match_behavior": "list of options for single or multi selection; not a list of arbitrary interactive children",
+      "platforms": {
+        "web": {
+          "roles": ["listbox", "option", "group for option groups"],
+          "states_props": ["aria-selected or aria-checked consistently", "aria-multiselectable", "aria-label/labelledby", "aria-orientation"],
+          "keyboard": [
+            {"key": "Down/Up", "action": "move focus (and optionally selection in single-select)"},
+            {"key": "Home/End", "action": "first/last (recommended >5 options)"},
+            {"key": "typeahead", "action": "recommended"},
+            {"key": "Space", "action": "toggle selection in multi-select recommended model"},
+            {"key": "Ctrl+A", "action": "optional select all in multi"}
+          ],
+          "focus": ["composite: Tab enters once; arrows move; roving tabindex or aria-activedescendant"],
+          "additive_checks": ["listbox+option", "selection state", "arrow keys", "multiselect keys if applicable"]
+        },
+        "ios": {
+          "roles": ["list with selectable cells / Picker semantics"],
+          "additive_checks": ["selected state", "VO selectable", "adjustable if applicable"]
+        },
+        "macos": {
+          "roles": ["NSAccessibilityList", "selected children"],
+          "keyboard": [{"key": "Up/Down", "action": "move"}, {"key": "Space", "action": "select when multi"}],
+          "additive_checks": ["list role", "selection", "keyboard move"]
+        },
+        "windows": {
+          "roles": ["List ControlType", "Selection/SelectionItem patterns"],
+          "keyboard": [{"key": "Arrows", "action": "inner navigation"}],
+          "additive_checks": ["SelectionPattern", "arrow nav", "Name"]
+        },
+        "android": {
+          "roles": ["ListView/LazyColumn selectable"],
+          "keyboard": [{"key": "arrows", "action": "move focus"}, {"key": "ENTER", "action": "select"}],
+          "additive_checks": ["selected state", "focusable items", "keyboard"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "combobox",
+      "aliases": ["autocomplete", "select-only-combobox", "typeahead-select"],
+      "match_behavior": "input with associated popup listbox/grid/tree/dialog for choosing a value",
+      "platforms": {
+        "web": {
+          "roles": ["combobox", "listbox|grid|tree|dialog popup"],
+          "states_props": ["aria-expanded", "aria-controls", "aria-autocomplete", "aria-activedescendant optional"],
+          "keyboard": [
+            {"key": "Down", "action": "open/move into popup"},
+            {"key": "Up", "action": "optional last item"},
+            {"key": "Escape", "action": "dismiss popup; optional clear"},
+            {"key": "Enter", "action": "accept suggestion if applicable"},
+            {"key": "Alt+Down/Up", "action": "optional open/close without move"}
+          ],
+          "additive_checks": ["combobox role", "expanded", "popup wiring", "Escape", "arrow into popup"]
+        },
+        "ios": {
+          "additive_checks": ["search field + results exposed", "selection via VO", "dismiss"]
+        },
+        "macos": {
+          "roles": ["combo box accessibility role"],
+          "additive_checks": ["expanded", "list linked", "keyboard open/select/escape"]
+        },
+        "windows": {
+          "roles": ["ComboBox", "ExpandCollapse + Selection"],
+          "keyboard": [{"key": "Alt+Down", "action": "open"}, {"key": "Escape", "action": "close"}, {"key": "Arrows", "action": "change selection"}],
+          "additive_checks": ["ExpandCollapse", "Selection", "keyboard"]
+        },
+        "android": {
+          "roles": ["AutoCompleteTextView / ExposedDropdownMenu"],
+          "additive_checks": ["popup announced", "keyboard select", "dismiss"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "tree",
+      "aliases": ["treeview", "outline", "hierarchical-list", "file-tree"],
+      "match_behavior": "hierarchical nodes that expand/collapse; vertical navigation among visible nodes",
+      "platforms": {
+        "web": {
+          "roles": ["tree", "treeitem", "group for children"],
+          "states_props": ["aria-expanded on parents only", "aria-selected or aria-checked", "aria-multiselectable", "aria-level/posinset/setsize if virtualized", "tree label"],
+          "keyboard": [
+            {"key": "Down", "action": "next visible focusable node"},
+            {"key": "Up", "action": "previous visible focusable node"},
+            {"key": "Right", "action": "open closed node; else move to first child"},
+            {"key": "Left", "action": "close open node; else move to parent"},
+            {"key": "Home/End", "action": "first/last focusable node"},
+            {"key": "Enter", "action": "default activate (often select or toggle parent)"},
+            {"key": "typeahead", "action": "recommended"},
+            {"key": "Space", "action": "toggle selection in multi-select recommended model"},
+            {"key": "*", "action": "optional expand all siblings"}
+          ],
+          "focus": ["Tab enters once; arrows move; roving tabindex or aria-activedescendant"],
+          "additive_checks": ["tree/treeitem", "aria-expanded parents", "Up/Down", "Left/Right hierarchy", "selection state"]
+        },
+        "ios": {
+          "additive_checks": ["outline/disclosure levels exposed", "expand/collapse actions", "VO hierarchy"]
+        },
+        "macos": {
+          "roles": ["NSAccessibilityOutline", "rows/disclosure"],
+          "keyboard": [
+            {"key": "Up/Down", "action": "move among rows"},
+            {"key": "Left/Right", "action": "collapse/expand or move levels"},
+            {"key": "Return", "action": "activate default"}
+          ],
+          "additive_checks": ["outline role", "expand/collapse", "arrow level navigation", "selection"]
+        },
+        "windows": {
+          "roles": ["Tree ControlType", "ExpandCollapse + SelectionItem"],
+          "keyboard": [
+            {"key": "Up/Down", "action": "move"},
+            {"key": "Left/Right", "action": "collapse/expand / parent/child"}
+          ],
+          "additive_checks": ["Tree peers", "ExpandCollapse", "arrows"]
+        },
+        "android": {
+          "roles": ["ExpandableList / tree semantics with collection info"],
+          "keyboard": [
+            {"key": "Up/Down", "action": "move"},
+            {"key": "Left/Right", "action": "collapse/expand when hierarchical"}
+          ],
+          "additive_checks": ["expanded state", "hierarchy level", "keyboard move"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "tabs",
+      "aliases": ["tablist", "tab-panel", "segmented-panels"],
+      "match_behavior": "set of tabs controlling one visible panel at a time",
+      "platforms": {
+        "web": {
+          "roles": ["tablist", "tab", "tabpanel"],
+          "states_props": ["aria-selected on tabs", "aria-controls", "aria-labelledby on panel", "aria-orientation"],
+          "keyboard": [
+            {"key": "Tab", "action": "enter tablist on active tab; leave to panel/next"},
+            {"key": "Left/Right", "action": "prev/next tab if horizontal; optional auto-activate"},
+            {"key": "Up/Down", "action": "prev/next if vertical"},
+            {"key": "Home/End", "action": "optional first/last"},
+            {"key": "Space/Enter", "action": "activate if manual activation"}
+          ],
+          "focus": ["only active tab in tab order; others via arrows"],
+          "additive_checks": ["tablist/tab/tabpanel", "aria-selected", "arrow keys among tabs", "panel labeled"]
+        },
+        "ios": {
+          "roles": ["TabView / .isSelected on tabs"],
+          "additive_checks": ["selected tab", "VO switch tabs", "panels associated"]
+        },
+        "macos": {
+          "roles": ["tab group"],
+          "keyboard": [{"key": "arrows", "action": "move between tabs"}],
+          "additive_checks": ["tab group", "selection", "keyboard"]
+        },
+        "windows": {
+          "roles": ["Tab ControlType", "Selection"],
+          "keyboard": [{"key": "arrows", "action": "move"}, {"key": "Ctrl+Tab", "action": "common optional"}],
+          "additive_checks": ["Tab peers", "Selection", "arrows"]
+        },
+        "android": {
+          "roles": ["TabLayout/TabRow"],
+          "keyboard": [{"key": "arrows", "action": "move tabs"}, {"key": "ENTER", "action": "select if needed"}],
+          "additive_checks": ["selected", "focusable tabs", "panel content reachable"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "dialog",
+      "aliases": ["modal", "modal-dialog", "alertdialog"],
+      "match_behavior": "overlay that traps interaction until dismissed; background inert when modal",
+      "platforms": {
+        "web": {
+          "roles": ["dialog or alertdialog"],
+          "states_props": ["aria-modal true when modal", "aria-labelledby or aria-label", "aria-describedby optional for simple text"],
+          "keyboard": [
+            {"key": "Tab/Shift+Tab", "action": "cycle within dialog only"},
+            {"key": "Escape", "action": "close"}
+          ],
+          "focus": ["move focus into dialog on open", "return focus to invoker on close", "include visible close control"],
+          "additive_checks": ["dialog role", "aria-modal", "label", "focus trap", "Escape", "focus restore"]
+        },
+        "ios": {
+          "roles": ["sheet/alert accessibility modal"],
+          "additive_checks": ["modal accessibilityViewIsModal or equivalent", "focus/VO enters", "dismiss action", "title"]
+        },
+        "macos": {
+          "roles": ["NSPanel/sheet accessibility modal"],
+          "keyboard": [{"key": "Escape", "action": "cancel/close when appropriate"}, {"key": "Tab", "action": "cycle dialog controls"}],
+          "additive_checks": ["modal", "title", "keyboard dismiss", "initial focus"]
+        },
+        "windows": {
+          "roles": ["Window/Pane dialog", "modal"],
+          "keyboard": [{"key": "Tab", "action": "cycle"}, {"key": "Escape", "action": "close"}],
+          "additive_checks": ["modal", "Name", "Escape", "focus confined"]
+        },
+        "android": {
+          "roles": ["Dialog/AlertDialog", "modal window"],
+          "keyboard": [{"key": "BACK", "action": "dismiss if cancelable"}, {"key": "Tab/arrows", "action": "among dialog controls"}],
+          "additive_checks": ["title", "focus inside", "dismiss", "outside not interactable while showing"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "slider",
+      "aliases": ["range", "scrubber", "seekbar"],
+      "match_behavior": "select numeric value from a continuous or stepped range",
+      "platforms": {
+        "web": {
+          "roles": ["slider"],
+          "states_props": ["aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-valuetext optional", "aria-orientation", "label"],
+          "keyboard": [
+            {"key": "Right/Up", "action": "increase one step"},
+            {"key": "Left/Down", "action": "decrease one step"},
+            {"key": "Home/End", "action": "min/max"},
+            {"key": "PageUp/PageDown", "action": "optional large step"}
+          ],
+          "focus": ["focus on thumb"],
+          "additive_checks": ["slider role", "valuenow/min/max", "arrows change value", "label"]
+        },
+        "ios": {
+          "roles": ["adjustable trait", "accessibilityAdjustableAction"],
+          "states_props": ["accessibilityValue"],
+          "additive_checks": ["adjustable", "value", "increment/decrement actions"]
+        },
+        "macos": {
+          "roles": ["NSAccessibilitySlider"],
+          "additive_checks": ["slider protocol", "value min/max", "keyboard/VO adjust"]
+        },
+        "windows": {
+          "roles": ["Slider", "RangeValue pattern"],
+          "keyboard": [{"key": "Arrows", "action": "change value"}, {"key": "PageUp/Down Home/End", "action": "large/minmax"}],
+          "additive_checks": ["RangeValuePattern", "arrows", "Name"]
+        },
+        "android": {
+          "roles": ["SeekBar/Slider", "RangeInfo"],
+          "keyboard": [{"key": "Left/Right or Up/Down", "action": "change value"}],
+          "additive_checks": ["range info", "focusable", "keyboard adjust"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "spinbutton",
+      "aliases": ["stepper", "number-stepper"],
+      "match_behavior": "discrete value within a set/range, often with increment controls",
+      "platforms": {
+        "web": {
+          "roles": ["spinbutton"],
+          "states_props": ["aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-valuetext optional"],
+          "keyboard": [
+            {"key": "Up/Down", "action": "increment/decrement"},
+            {"key": "Home/End", "action": "optional min/max"},
+            {"key": "printable", "action": "type value if editable"}
+          ],
+          "additive_checks": ["spinbutton", "value props", "Up/Down"]
+        },
+        "ios": {
+          "roles": ["adjustable"],
+          "additive_checks": ["adjustable actions", "value"]
+        },
+        "macos": {
+          "roles": ["NSAccessibilityStepper"],
+          "additive_checks": ["stepper protocol", "increment/decrement"]
+        },
+        "windows": {
+          "roles": ["Spinner", "RangeValue"],
+          "additive_checks": ["RangeValue", "Up/Down"]
+        },
+        "android": {
+          "roles": ["NumberPicker semantics"],
+          "additive_checks": ["value", "increment/decrement actions", "focusable"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "toolbar",
+      "aliases": ["tool-bar", "action-bar"],
+      "match_behavior": "grouping of controls; often arrow-key inner navigation with single tab stop",
+      "platforms": {
+        "web": {
+          "roles": ["toolbar"],
+          "states_props": ["accessible name if not clear from context"],
+          "keyboard": [
+            {"key": "Tab", "action": "enter/leave toolbar"},
+            {"key": "Left/Right or Up/Down", "action": "move among controls"}
+          ],
+          "focus": ["typically one tab stop; arrows among items"],
+          "additive_checks": ["toolbar role", "arrow navigation among controls", "labels on items"]
+        },
+        "ios": {
+          "additive_checks": ["grouped actions exposed", "each control labeled"]
+        },
+        "macos": {
+          "additive_checks": ["toolbar accessibility group", "Full Keyboard Access to items"]
+        },
+        "windows": {
+          "roles": ["ToolBar"],
+          "keyboard": [{"key": "arrows", "action": "inner navigation"}],
+          "additive_checks": ["ToolBar peer", "arrow nav"]
+        },
+        "android": {
+          "additive_checks": ["action items focusable", "descriptions", "keyboard reach"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "tooltip",
+      "aliases": ["hint-popup"],
+      "match_behavior": "popup information on focus or hover; not primary UI",
+      "platforms": {
+        "web": {
+          "roles": ["tooltip"],
+          "states_props": ["aria-describedby from owning element to tooltip"],
+          "keyboard": [
+            {"key": "focus on owner", "action": "show"},
+            {"key": "Escape", "action": "dismiss if shown"}
+          ],
+          "additive_checks": ["available on keyboard focus not only hover", "describedby wiring", "Escape dismiss"]
+        },
+        "ios": {
+          "additive_checks": ["accessibilityHint or accessible alternate to hover tip"]
+        },
+        "macos": {
+          "additive_checks": ["tooltip available via keyboard focus/VO", "not hover-only"]
+        },
+        "windows": {
+          "additive_checks": ["keyboard focus shows tip or Name/HelpText exposes info"]
+        },
+        "android": {
+          "additive_checks": ["contentDescription/hint not hover-only"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "grid",
+      "aliases": ["data-grid", "interactive-table"],
+      "match_behavior": "2D navigation among cells with arrow keys; interactive cells",
+      "platforms": {
+        "web": {
+          "roles": ["grid", "row", "gridcell|columnheader|rowheader"],
+          "keyboard": [
+            {"key": "Arrows", "action": "move among cells"},
+            {"key": "Home/End/PageUp/PageDown", "action": "per APG grid pattern as applicable"},
+            {"key": "Enter", "action": "enter interactive cell widget if needed"}
+          ],
+          "additive_checks": ["grid roles", "arrow 2D navigation", "headers associated"]
+        },
+        "ios": {
+          "additive_checks": ["table/grid accessibility cells", "row/column info"]
+        },
+        "macos": {
+          "roles": ["NSAccessibilityTable"],
+          "additive_checks": ["table role", "cell navigation", "headers"]
+        },
+        "windows": {
+          "roles": ["DataGrid", "Grid/Table patterns"],
+          "additive_checks": ["GridPattern", "keyboard cell move"]
+        },
+        "android": {
+          "additive_checks": ["collection row/column", "focusable cells", "keyboard"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "feed",
+      "aliases": ["infinite-scroll-articles"],
+      "match_behavior": "scrollable stream of article-like items loaded dynamically",
+      "platforms": {
+        "web": {
+          "roles": ["feed", "article"],
+          "keyboard": [
+            {"key": "PageDown/PageUp", "action": "move between articles per APG"},
+            {"key": "Tab", "action": "into interactive controls inside articles"}
+          ],
+          "additive_checks": ["feed/article roles", "keyboard article movement", "loaded items announced appropriately"]
+        },
+        "ios": {"additive_checks": ["articles as elements", "scroll action", "labels"]},
+        "macos": {"additive_checks": ["articles exposed", "keyboard/VO scroll"]},
+        "windows": {"additive_checks": ["items in UIA tree", "scroll pattern"]},
+        "android": {"additive_checks": ["collection items", "scroll events", "descriptions"]},
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "breadcrumb",
+      "aliases": ["breadcrumbs"],
+      "match_behavior": "hierarchical navigation links of ancestors",
+      "platforms": {
+        "web": {
+          "roles": ["navigation landmark", "links; optional list"],
+          "states_props": ["aria-current=page on current if link or text"],
+          "additive_checks": ["nav label", "links keyboard reachable", "current page indicated"]
+        },
+        "ios": {"additive_checks": ["links/buttons labeled", "current indicated"]},
+        "macos": {"additive_checks": ["links labeled", "current indicated"]},
+        "windows": {"additive_checks": ["links invoke", "current"]},
+        "android": {"additive_checks": ["focusable crumbs", "descriptions"]},
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "alert",
+      "aliases": ["live-message", "status-message"],
+      "match_behavior": "important message that should be announced without stealing focus (alert) or status",
+      "platforms": {
+        "web": {
+          "roles": ["alert or status"],
+          "states_props": ["aria-live assertive for alert / polite for status"],
+          "additive_checks": ["role or live region", "does not unexpectedly trap focus"]
+        },
+        "ios": {"additive_checks": ["accessibilityAnnouncement / notify"], "keyboard": []},
+        "macos": {"additive_checks": ["announcement notification posted"]},
+        "windows": {"additive_checks": ["LiveRegionChanged or equivalent notification"]},
+        "android": {"additive_checks": ["TYPE_ANNOUNCEMENT or polite live region equivalent"]},
+        "chromeos": {"extends": "android"}
+      }
+    },
+    {
+      "id": "text_input",
+      "aliases": ["textbox", "search-field", "textarea"],
+      "match_behavior": "accepts text entry",
+      "platforms": {
+        "web": {
+          "roles": ["textbox or native input/textarea"],
+          "states_props": ["accessible name", "aria-invalid", "aria-describedby for errors", "aria-required"],
+          "keyboard": [{"key": "standard editing keys", "action": "edit text"}],
+          "additive_checks": ["name", "focusable", "errors associated", "readonly/disabled exposed"]
+        },
+        "ios": {
+          "additive_checks": ["TextField traits", "label", "value", "hints for errors"]
+        },
+        "macos": {
+          "additive_checks": ["text field role", "label", "value"]
+        },
+        "windows": {
+          "roles": ["Edit", "Value pattern"],
+          "additive_checks": ["Name", "ValuePattern", "IsKeyboardFocusable"]
+        },
+        "android": {
+          "additive_checks": ["EditableText", "label/hint", "focusable"]
+        },
+        "chromeos": {"extends": "android"}
+      }
+    }
+  ],
+  "universal_additive_requirements": {
+    "all_platforms": [
+      "accessible name for every interactive control",
+      "keyboard or AT equivalent for every pointer-only action",
+      "state changes programmatically exposed (checked/expanded/selected/value)",
+      "focus order logical; no keyboard trap except intentional modal dialogs with Escape",
+      "do not override platform reserved accessibility shortcuts"
+    ],
+    "web": [
+      "prefer native elements when already present; for customs add roles/states/keyboard only",
+      "visible focus indicator is a11y not visual redesign—ensure one exists without restyling brand",
+      "composite widgets: Tab enters once; arrows move inside"
+    ],
+    "ios": [
+      "isAccessibilityElement grouping: combine or contain thoughtfully",
+      "accessibilityAction for hover/gesture-only features",
+      "support Full Keyboard Access; avoid inventing conflicting shortcuts"
+    ],
+    "macos": [
+      "adopt closest NSAccessibility role protocol for custom controls",
+      "implement accessibilityPerformPress / value setters as appropriate",
+      "post value-changed notifications when state changes",
+      "tree/outline and menus: Left/Right for hierarchy, Up/Down among siblings"
+    ],
+    "windows": [
+      "custom AutomationPeer with correct ControlType and required patterns",
+      "IsTabStop for actionable controls",
+      "arrows for inner navigation of composites; Tab between controls"
+    ],
+    "android": [
+      "focusable for keyboard/D-pad",
+      "ENTER and DPAD_CENTER equal to click",
+      "onInitializeAccessibilityNodeInfo className/role/state/actions",
+      "send accessibility events on content/state change"
+    ],
+    "chromeos": [
+      "same as android plus verify Tab and arrow navigation with hardware keyboard"
+    ]
+  }
+}
