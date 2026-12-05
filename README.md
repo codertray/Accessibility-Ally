@@ -44,10 +44,15 @@ For other Agent Skills clients, copy the same folder into their skill directory.
 
 ### ChatGPT Skills
 
-[OpenAI lists](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
-eligible Business, Enterprise, Edu and Healthcare workspaces. Upload access
-depends on workspace permissions and product availability. If you use Plus
-or don't see the upload option, see [Use in a single chat](#use-in-a-single-chat).
+Check **Skills → Add** in your ChatGPT account. If **Upload from your computer**
+is available, follow the steps below to install Ally for your own use.
+This does not publish Ally to a workspace or the public plugin directory.
+
+[OpenAI’s Skills guide](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
+lists eligible Business, Enterprise, Edu and Healthcare users and notes that
+availability varies by product and workspace settings. On personal plans,
+including Plus, check for the upload option too. If it is unavailable, see
+[Use in a single chat](#use-in-a-single-chat).
 
 From the repository root, package the standalone skill.
 
