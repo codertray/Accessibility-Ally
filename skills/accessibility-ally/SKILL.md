@@ -16,8 +16,16 @@ Fill accessibility gaps in **custom** components so they behave like the closest
 standard control for **keyboard use and assistive-tech semantics**. Do **not**
 replace components, redesign visuals, or strip functionality.
 
-Read `references/patterns.json` for requirements. Use `references/sources.md`
-when a pattern needs more detail than the table.
+Resolve both references relative to this SKILL.md. Read
+[patterns.json](references/patterns.json) for requirements and consult
+[sources.md](references/sources.md) for deeper guidance. If the table is
+unavailable, request it before claiming a pattern match against the table.
+
+Use the available project tools or inspect attached or pasted source. Ask for
+the relevant component and its handlers if source is missing. Limit findings
+to the supplied code and mark unobservable behavior as unknown. If you cannot
+edit the project, provide a patch or revised snippet after the same approval
+gate and state that it has not been applied.
 
 ## Out of scope (do not attempt)
 
@@ -145,7 +153,11 @@ Implement approved items only:
   levels — per table.
 - Re-read the file after edits; ensure no functionality was removed.
 
-### 7. Report
+### 7. Verify and report
+
+Check keyboard operation, focus, exposed roles and states, and existing pointer
+behavior with the available tools. Distinguish source review from tests run.
+For checks you cannot run, give concrete manual steps and expected results.
 
 Summarize what was added, what was skipped, and any remaining gaps or
 user-declined items. Cite pattern ids, not essays. Remind briefly if contrast /
