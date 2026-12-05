@@ -1,6 +1,6 @@
 # Accessibility Ally
 
-Cursor plugin skill that audits **custom** UI components and fills missing
+Agent skill (also packaged as a Cursor plugin) that audits **custom** UI components and fills missing
 **keyboard behavior** and **accessibility semantics** so they match the closest
 standard control pattern — without replacing those components.
 
@@ -26,13 +26,38 @@ Those need a separate content or design pass.
 
 ## Install
 
-### From marketplace (after listing)
+### Codex and Google Antigravity
+
+Copy the entire `skills/accessibility-ally` folder from this repository into
+`.agents/skills/` in the project you want to audit. The resulting path should
+be `.agents/skills/accessibility-ally/SKILL.md`, with `references/` beside it.
+In Codex you can also install under `~/.agents/skills/` for personal use.
+
+### ChatGPT and other agents
+
+Where ChatGPT Skills uploads are enabled, zip the standalone folder from
+this repository and upload it through Skills.
+
+```bash
+(cd skills && zip -r ../accessibility-ally.zip accessibility-ally)
+```
+
+For other Agent Skills clients, install the same complete folder in the
+client’s skill directory. For a single chat without installation, attach
+`SKILL.md`, `patterns.json`, `sources.md` and your component source, then
+ask the agent to follow Accessibility Ally.
+
+To check setup, ask for a proposal only on
+`<div onClick={save}>Save</div>` in React. Expect the web button pattern,
+missing role, keyboard focus and Enter/Space activation, with no edits.
+
+### Cursor marketplace (after listing)
 
 In Cursor: **Customize → Plugins** (or Skills), search **Accessibility Ally**, install.
 
 Or: `/add-plugin accessibility-ally`
 
-### Local (development)
+### Cursor local (development)
 
 ```bash
 mkdir -p ~/.cursor/plugins/local
@@ -41,7 +66,7 @@ ln -s /absolute/path/to/this/repo ~/.cursor/plugins/local/accessibility-ally
 
 Reload the window, then ask the agent to run **Accessibility Ally** on a project.
 
-### Personal skill only
+### Cursor personal skill only
 
 ```bash
 mkdir -p ~/.cursor/skills
