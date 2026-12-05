@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Document project and personal installs for Codex, Google Antigravity and Claude Code.
+- Explain ChatGPT upload eligibility and how to include both references in a single chat.
+- Support source-only reviews, approved patches without file access, and reporting which checks ran.
+
 ## 1.0.0
 
 - Initial Accessibility Ally plugin package

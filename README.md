@@ -26,26 +26,52 @@ Those need a separate content or design pass.
 
 ## Install
 
-### Codex and Google Antigravity
+### Codex, Google Antigravity and Claude Code
 
-Copy the entire `skills/accessibility-ally` folder from this repository into
-`.agents/skills/` in the project you want to audit. The resulting path should
-be `.agents/skills/accessibility-ally/SKILL.md`, with `references/` beside it.
-In Codex you can also install under `~/.agents/skills/` for personal use.
+Copy the complete `skills/accessibility-ally/` folder into **one** of the
+directories below. Project paths start at the root of the project you want
+to audit. Personal paths start in your home directory (`~`).
 
-### ChatGPT and other agents
+| Agent | Project directory | Personal directory |
+| --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/skills) | `.agents/skills/` | `~/.agents/skills/` |
+| [Google Antigravity](https://antigravity.google/docs/skills) | `.agents/skills/` | `~/.gemini/config/skills/` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `~/.claude/skills/` |
 
-Where ChatGPT Skills uploads are enabled, zip the standalone folder from
-this repository and upload it through Skills.
+For example, a project install for Claude Code puts `SKILL.md` at
+`.claude/skills/accessibility-ally/SKILL.md`, with `references/` beside it.
+For other Agent Skills clients, copy the same folder into their skill directory.
+
+### ChatGPT Skills
+
+[OpenAI lists](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
+eligible Business, Enterprise, Edu and Healthcare workspaces. Upload access
+depends on workspace permissions and product availability. If you use Plus
+or don't see the upload option, see [Use in a single chat](#use-in-a-single-chat).
+
+From the repository root, package the standalone skill.
 
 ```bash
 (cd skills && zip -r ../accessibility-ally.zip accessibility-ally)
 ```
 
-For other Agent Skills clients, install the same complete folder in the
-client’s skill directory. For a single chat without installation, attach
-`SKILL.md`, `patterns.json`, `sources.md` and your component source, then
-ask the agent to follow Accessibility Ally.
+Select **Skills → Add → Upload from your computer** and choose the ZIP.
+
+### Use in a single chat
+
+Attach the complete `skills/accessibility-ally/` folder if supported, or
+attach the ZIP above if the agent can extract it. Otherwise, attach these
+three files individually or paste their contents labeled with these paths.
+
+- [SKILL.md](skills/accessibility-ally/SKILL.md)
+- [references/patterns.json](skills/accessibility-ally/references/patterns.json)
+- [references/sources.md](skills/accessibility-ally/references/sources.md)
+
+Include your component and its handlers. Ask the agent to follow `SKILL.md`,
+treat the two reference attachments as files in `references/`, and confirm
+it can read the pattern table before proposing changes.
+
+### Check setup
 
 To check setup, ask for a proposal only on
 `<div onClick={save}>Save</div>` in React. Expect the web button pattern,

@@ -1,7 +1,7 @@
 {
   "name": "accessibility-ally",
   "displayName": "Accessibility Ally",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Fills missing keyboard and semantics gaps on custom UI components so they match standard accessibility patterns. Does not rewrite content, fix color contrast, or invent alt text.",
   "author": {
     "name": "Tray Cook",
