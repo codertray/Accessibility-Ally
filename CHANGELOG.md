@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Record before and after evidence for each approved fix and label what was checked.
+
 ## 1.0.1
 
 - Document project and personal installs for Codex, Google Antigravity and Claude Code.

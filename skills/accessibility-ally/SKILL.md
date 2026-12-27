@@ -141,7 +141,7 @@ Do **not** propose content rewrites, contrast changes, or new alt text.
 
 ### 6. Apply after approval
 
-Implement approved items only:
+Record the before evidence in step 7 before editing. Implement approved items only:
 
 - Wire new keyboard paths to existing activation logic.
 - Add ARIA / SwiftUI accessibility modifiers / `NSAccessibility*` /
@@ -155,9 +155,38 @@ Implement approved items only:
 
 ### 7. Verify and report
 
-Check keyboard operation, focus, exposed roles and states, and existing pointer
-behavior with the available tools. Distinguish source review from tests run.
-For checks you cannot run, give concrete manual steps and expected results.
+For each approved fix, record the component's current accessibility state
+after approval and **before editing**. Never change the app to capture it.
+After editing, repeat the same check under the same conditions and compare
+the two records together under the proposal item number.
+
+Use existing tools. Web options include a Playwright ARIA snapshot, an axe
+result or a keyboard walk. On iOS or macOS 27, XCUIVoiceOverService can drive
+VoiceOver in a UI test and capture its speech. With source alone, compare
+source snapshots before and after the fix, including a proposed patch if
+unapplied.
+
+Check keyboard operation, exposed names, roles and states, and existing
+pointer behavior. Report keyboard focus and assistive-tech focus separately.
+Neither proves the other. Mark unobserved behavior unknown.
+
+Choose one evidence label per fix and state the actual outcome separately.
+
+- **tested** — the same runtime check ran before and after.
+- **source-reviewed** — only source could be compared before and after.
+- **not tested** — neither comparison was possible.
+
+Report any partial results. For every check that could not run, say so,
+give concrete manual steps and expected results, and do not claim the fix passed.
+
+```markdown
+## verify
+### <item number>. <component>
+- before: …
+- after: …
+- label: tested | source-reviewed | not tested
+- manual steps, if not tested: …
+```
 
 Summarize what was added, what was skipped, and any remaining gaps or
 user-declined items. Cite pattern ids, not essays. Remind briefly if contrast /
