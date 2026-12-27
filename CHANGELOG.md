@@ -2,6 +2,7 @@
 
 ## 1.0.2
 
+- Offer a regression test for each verified fix and require separate approval.
 - List role, ID and handler dependencies in proposals and re-check them after edits.
 - Record before and after evidence for each approved fix and label what was checked.
 

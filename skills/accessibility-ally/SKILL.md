@@ -201,6 +201,20 @@ give concrete manual steps and expected results, and do not claim the fix passed
 - manual steps, if not tested: …
 ```
 
+After each fix passes verification, offer one small regression test that
+fails if the corrected role, accessible name, state or keyboard behavior is
+lost. Skip failed fixes. For fixes without runtime verification, you may
+still offer a test, explicitly stating that it has not been run.
+
+Use the project's existing test setup, such as a saved Playwright ARIA
+snapshot on the web. If no setup was found, say so in the offer, describe
+the proposed check and add no framework.
+
+Wait for separate approval of the test itself. Neither “fix everything” nor
+approval of the fix authorizes test code. If declined or unanswered, report
+“offered and not added”. With test approval and an existing setup, you may
+add a test file. Never change the component to accommodate the test.
+
 Summarize what was added, what was skipped, and any remaining gaps or
 user-declined items. Cite pattern ids, not essays. Remind briefly if contrast /
 alt text / content issues were noticed but left out of scope.
