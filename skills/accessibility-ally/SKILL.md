@@ -125,6 +125,14 @@ partial / unknown.
 
 ### 5. Propose changes (required before edits)
 
+Before proposing a role, ID or handler change, search the supplied source
+for code that reads it. Check selectors (including menu scripts that select
+by role), event handlers, tests and linked IDs such as `aria-controls`,
+`aria-labelledby` and `aria-activedescendant`. Check the platform equivalents
+outside the web. If a dependency would change existing behavior, follow hard
+rule 5. Stop and include the smallest extra change in the same proposal.
+Do not apply it without the user's agreement.
+
 Produce a list the user can approve. Group by file/component. Each item must
 include:
 
@@ -133,6 +141,9 @@ include:
 - Missing requirements (from the table)
 - Proposed **additive** fix (what you will add)
 - Risk notes (possible behavior interaction)
+- Also changes: list each dependent's file and what it reads. If none,
+  say “none found in the supplied source”. Disclose any gaps in project
+  coverage. For unrelated fixes, say “not applicable”.
 - Size: `small` | `substantial` (substantial needs explicit OK even inside a
   general “fix a11y” ask, unless they said fix everything)
 
@@ -152,6 +163,8 @@ Record the before evidence in step 7 before editing. Implement approved items on
 - For `tree` / macOS outline / menus: **Up/Down** siblings, **Left/Right**
   levels — per table.
 - Re-read the file after edits; ensure no functionality was removed.
+  Re-check each dependent listed under “Also changes” and report any that
+  still expect the old role, ID or handler.
 
 ### 7. Verify and report
 
@@ -208,6 +221,7 @@ Scope: <paths>
 - Add: …
 - Size: small|substantial
 - Risk: …
+- Also changes: <file and what it reads, or search result and limits>
 
 ## Held for confirmation
 - …

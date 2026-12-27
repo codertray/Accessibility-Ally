@@ -2,6 +2,7 @@
 
 ## 1.0.2
 
+- List role, ID and handler dependencies in proposals and re-check them after edits.
 - Record before and after evidence for each approved fix and label what was checked.
 
 ## 1.0.1
